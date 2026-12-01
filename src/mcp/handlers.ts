@@ -11,7 +11,7 @@
  */
 
 import {
-  convertJsonToHtml, createEngine, validateData, validateSchema,
+  convertHtmlToJson, convertJsonToHtml, createEngine, validateData, validateSchema,
 } from '@adobe/da-sc-sdk';
 import type { Document, ValidationError } from '@adobe/da-sc-sdk';
 
@@ -20,6 +20,13 @@ const SCHEMA_HTML_SHELL = '<body><header></header><main><div><pre><code>{{JSON}}
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+function failure(message: string) {
+  return {
+    isError: true,
+    content: [{ type: 'text' as const, text: JSON.stringify({ error: message }) }],
+  };
 }
 
 function mapValidationErrors(errors: Record<string, ValidationError>): Record<string, string> {
@@ -49,6 +56,38 @@ export async function handleValidateDocument(args: { schema: string; data: strin
     return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
   } catch (err) {
     return { content: [{ type: 'text' as const, text: JSON.stringify({ error: errorMessage(err) }) }] };
+  }
+}
+
+export async function handleValidateHtml(args: { schema: string; html: string }) {
+  try {
+    const schema = JSON.parse(args.schema);
+    const converted = convertHtmlToJson({ html: args.html });
+    if ('error' in converted) {
+      return failure(converted.error);
+    }
+    if (!converted.json.metadata.schemaName) {
+      return failure('The HTML is not a structured content document.');
+    }
+
+    const { model, validation, schemaIssues } = createEngine({
+      schema,
+      document: converted.json,
+    }).getState();
+    if (!model) {
+      return failure('The schema must be a JSON object.');
+    }
+
+    const contentIssues = Object.entries(validation.errors)
+      .map(([pointer, { message }]) => ({ pointer, message }));
+    const result = {
+      valid: contentIssues.length === 0 && schemaIssues.length === 0,
+      contentIssues,
+      schemaIssues,
+    };
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+  } catch (error) {
+    return failure(errorMessage(error));
   }
 }
 

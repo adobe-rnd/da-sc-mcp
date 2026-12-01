@@ -11,9 +11,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { convertJsonToHtml, createEngine } from '@adobe/da-sc-sdk';
+import type { Document } from '@adobe/da-sc-sdk';
 import {
   handleCompileSchema,
   handleValidateDocument,
+  handleValidateHtml,
   handleSerializeDocument,
 } from '../../src/mcp/handlers';
 
@@ -218,5 +221,90 @@ describe('sc handlers integration (real sdk)', () => {
       expect(result.isError).toBe(true);
       expect(parseJsonContent(result.content[0].text).error).toBeTypeOf('string');
     });
+  });
+});
+
+describe('sc_validate_html (real sdk)', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      zip: { type: 'string' },
+      stock: { type: 'number' },
+      body: { type: 'string', 'x-semantic-type': 'rich-text' },
+    },
+  };
+
+  // Builds the HTML that DA stores. The editor saves with the model of the schema. The model
+  // sets how values of a semantic type, such as rich text, are written.
+  const storedHtml = (data: unknown, { withModel = false } = {}) => {
+    const json: Document = { metadata: { schemaName: 'store', title: 'Store' }, data };
+    const model = withModel ? createEngine({ schema, document: json }).getState().model : undefined;
+    const serialized = convertJsonToHtml({ json, model });
+    if ('error' in serialized) {
+      throw new Error(serialized.error);
+    }
+    return serialized.html;
+  };
+
+  const validate = async (html: string, schemaText = JSON.stringify(schema)) => {
+    const result = await handleValidateHtml({ schema: schemaText, html });
+    return { isError: result.isError, payload: parseJsonContent(result.content[0].text) };
+  };
+
+  it('accepts a ZIP code in a text field', async () => {
+    const { isError, payload } = await validate(storedHtml({ zip: '12345' }));
+
+    expect(isError).toBeUndefined();
+    expect(payload).toEqual({ valid: true, contentIssues: [], schemaIssues: [] });
+  });
+
+  it('rejects text in a number field', async () => {
+    const { payload } = await validate(storedHtml({ stock: 'many' }));
+
+    expect(payload.valid).toBe(false);
+    expect(payload.contentIssues).toEqual([
+      { pointer: '/data/stock', message: 'Must be a number.' },
+    ]);
+  });
+
+  it('accepts a rich-text field stored as the editor saves it', async () => {
+    const html = storedHtml({ body: '<p>Hi <strong>there</strong></p>' }, { withModel: true });
+
+    const { payload } = await validate(html);
+
+    expect(payload).toEqual({ valid: true, contentIssues: [], schemaIssues: [] });
+  });
+
+  it('returns unsupported schema parts as schema issues', async () => {
+    const withOneOf = {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        price: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+      },
+    };
+
+    const { payload } = await validate(storedHtml({ zip: '12345' }), JSON.stringify(withOneOf));
+
+    expect(payload.valid).toBe(false);
+    expect(payload.contentIssues).toEqual([]);
+    expect(payload.schemaIssues).toEqual([expect.objectContaining({
+      reason: 'unsupported-composition',
+      pointer: '/data/price',
+    })]);
+  });
+
+  it('fails on invalid schema JSON', async () => {
+    const { isError, payload } = await validate(storedHtml({ zip: '12345' }), '{bad');
+
+    expect(isError).toBe(true);
+    expect(payload.error).toBeTypeOf('string');
+  });
+
+  it('fails on HTML without a form block', async () => {
+    const { isError, payload } = await validate('<body><main><div><p>Hello</p></div></main></body>');
+
+    expect(isError).toBe(true);
+    expect(payload.error).toContain('not a structured content document');
   });
 });

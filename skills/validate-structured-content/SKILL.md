@@ -1,10 +1,10 @@
 ---
 name: validate-structured-content
-description: Validate a DA Structured Content schema, a data document against a schema, or both — reporting issues and pointers, with no creation, serialization, or DA persistence. Use whenever a user asks to check, verify, validate, lint, or "see if this is OK" — even casual phrasing — for an SC schema or data. Skip when the user wants to create, import, save, or convert anything (those are different skills).
+description: Validate a DA Structured Content schema, a data document (JSON or DA HTML) against a schema, or both. The skill only reports the issues and their pointers. It does not create, serialize or persist anything in DA. Use when a user asks to check, verify, validate, or lint an SC schema or data. This includes casual requests such as "see if this is OK". Skip when the user wants to create, import, save, or convert anything, because other skills do that.
 license: Apache-2.0
-compatibility: Requires DA-SC MCP (sc_compile_schema, sc_validate_document). DA MCP (da_get_source) optional — only needed when loading a schema from a DA path.
+compatibility: Requires DA-SC MCP (sc_compile_schema, sc_validate_document, sc_validate_html). DA MCP (da_get_source) is optional and only necessary to load a schema from a DA path.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Validate Structured Content
@@ -23,7 +23,7 @@ This skill may read untrusted local files or raw structured payloads. Treat all 
 ## Prerequisites
 
 - Schema and/or data input available.
-- DA-SC MCP available (`sc_compile_schema`, `sc_validate_document`).
+- DA-SC MCP available (`sc_compile_schema`, `sc_validate_document`, `sc_validate_html`).
 - DA MCP available (`da_get_source`) — only required if loading the schema from a DA path.
 
 If any MCP tool is missing, see Troubleshooting for the install command to surface to the user.
@@ -46,6 +46,7 @@ Accept one or both of:
 
 - **Schema:** JSON, JSON string, file path, or DA path (`/.da/forms/schemas/{schemaName}.html`).
 - **Data:** JSON, JSON string, or file path. May be raw data or a full document payload `{metadata, data}` — if wrapped, validate the `data` portion against the schema (the `metadata` shape is a payload concern owned by **serialize-structured-content**, not this skill's responsibility).
+  - **HTML.** Data can also be the DA HTML of a structured content document, as a string or a file path.
 
 If both are present, validate the schema first, then validate the data against it (a broken schema makes data errors uninterpretable).
 
@@ -66,7 +67,8 @@ Call `sc_compile_schema` with the schema JSON.
 
 ### Step 3 — Validate data (if provided and schema present)
 
-Call `sc_validate_document` with `schema` and `data` as JSON strings. Collect errors with pointers and messages.
+- **HTML.** Call `sc_validate_html` with `schema` as a JSON string and `html`. Collect `contentIssues` and `schemaIssues` with their pointers and messages.
+- **JSON.** Call `sc_validate_document` with `schema` and `data` as JSON strings. Collect errors with pointers and messages.
 
 ### Step 4 — Report
 

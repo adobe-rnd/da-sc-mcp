@@ -62,11 +62,11 @@ describe('sc handlers', () => {
       );
     });
 
-    it('returns error payload when schema JSON cannot be parsed', async () => {
+    it('fails when schema JSON cannot be parsed', async () => {
       const result = await handleCompileSchema({ schema: '{bad' });
 
-      const payload = JSON.parse(result.content[0].text);
-      expect(payload.error).toBeDefined();
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text).error).toBeTypeOf('string');
     });
   });
 
@@ -99,14 +99,14 @@ describe('sc handlers', () => {
       }, null, 2));
     });
 
-    it('returns error payload when data JSON cannot be parsed', async () => {
+    it('fails when data JSON cannot be parsed', async () => {
       const result = await handleValidateDocument({
         schema: '{"type":"object"}',
         data: '{bad',
       });
 
-      const payload = JSON.parse(result.content[0].text);
-      expect(payload.error).toBeDefined();
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text).error).toBeTypeOf('string');
     });
   });
 
@@ -212,11 +212,11 @@ describe('sc handlers', () => {
       expect(result.content[0].text).toBe(SCHEMA_HTML_SHELL.replace('{{JSON}}', pretty));
     });
 
-    it('returns error payload on invalid schema JSON', async () => {
+    it('fails on invalid schema JSON', async () => {
       const result = await handleSerializeSchema({ schema: '{bad' });
 
-      const payload = JSON.parse(result.content[0].text);
-      expect(payload.error).toBeDefined();
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text).error).toBeTypeOf('string');
     });
   });
 

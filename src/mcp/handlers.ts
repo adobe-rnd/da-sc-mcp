@@ -18,15 +18,16 @@ import type { Document, ValidationError } from '@adobe/da-sc-sdk';
 // Matches schema-editor/utils/utils.js HTML_SHELL exactly.
 const SCHEMA_HTML_SHELL = '<body><header></header><main><div><pre><code>{{JSON}}</code></pre></div></main><footer></footer></body>';
 
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function success(text: string) {
+  return { content: [{ type: 'text' as const, text }] };
 }
 
 function failure(message: string) {
-  return {
-    isError: true,
-    content: [{ type: 'text' as const, text: JSON.stringify({ error: message }) }],
-  };
+  return { isError: true, ...success(JSON.stringify({ error: message })) };
 }
 
 function mapValidationErrors(errors: Record<string, ValidationError>): Record<string, string> {
@@ -38,9 +39,9 @@ function mapValidationErrors(errors: Record<string, ValidationError>): Record<st
 export async function handleCompileSchema(args: { schema: string }) {
   try {
     const { valid, schemaIssues } = validateSchema({ schema: JSON.parse(args.schema) });
-    return { content: [{ type: 'text' as const, text: JSON.stringify({ valid, schemaIssues }, null, 2) }] };
-  } catch (err) {
-    return { content: [{ type: 'text' as const, text: JSON.stringify({ error: errorMessage(err) }) }] };
+    return success(JSON.stringify({ valid, schemaIssues }, null, 2));
+  } catch (error) {
+    return failure(errorMessage(error));
   }
 }
 
@@ -53,9 +54,9 @@ export async function handleValidateDocument(args: { schema: string; data: strin
     const result = {
       errorsByPointer: mapValidationErrors(errors),
     };
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
-  } catch (err) {
-    return { content: [{ type: 'text' as const, text: JSON.stringify({ error: errorMessage(err) }) }] };
+    return success(JSON.stringify(result, null, 2));
+  } catch (error) {
+    return failure(errorMessage(error));
   }
 }
 
@@ -85,7 +86,7 @@ export async function handleValidateHtml(args: { schema: string; html: string })
       contentIssues,
       schemaIssues,
     };
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+    return success(JSON.stringify(result, null, 2));
   } catch (error) {
     return failure(errorMessage(error));
   }
@@ -95,9 +96,9 @@ export async function handleSerializeSchema(args: { schema: string }) {
   try {
     const pretty = JSON.stringify(JSON.parse(args.schema), null, 2);
     const html = SCHEMA_HTML_SHELL.replace('{{JSON}}', pretty);
-    return { content: [{ type: 'text' as const, text: html }] };
-  } catch (err) {
-    return { content: [{ type: 'text' as const, text: JSON.stringify({ error: errorMessage(err) }) }] };
+    return success(html);
+  } catch (error) {
+    return failure(errorMessage(error));
   }
 }
 
@@ -106,22 +107,12 @@ export async function handleSerializeDocument(args: { document: string; schema?:
     const doc = JSON.parse(args.document) as Document;
 
     if (!doc.metadata?.schemaName) {
-      return {
-        isError: true,
-        content: [{ type: 'text' as const, text: JSON.stringify({ error: 'metadata.schemaName is required' }) }],
-      };
+      return failure('metadata.schemaName is required');
     }
     if (!doc.metadata?.title || String(doc.metadata.title).trim() === '') {
-      return {
-        isError: true,
-        content: [{
-          type: 'text' as const,
-          text: JSON.stringify({
-            error:
-              'metadata.title is required. Provide a descriptive human-readable title — DA uses it as the page title and the form editor will not display the document correctly without it. Add "title" to metadata and retry.',
-          }),
-        }],
-      };
+      return failure(
+        'metadata.title is required. Provide a descriptive human-readable title — DA uses it as the page title and the form editor will not display the document correctly without it. Add "title" to metadata and retry.',
+      );
     }
 
     const model = args.schema !== undefined
@@ -129,13 +120,10 @@ export async function handleSerializeDocument(args: { document: string; schema?:
       : undefined;
     const serialized = convertJsonToHtml({ json: doc, model });
     if ('error' in serialized) {
-      throw new Error(serialized.error);
+      return failure(serialized.error);
     }
-    return { content: [{ type: 'text' as const, text: serialized.html }] };
-  } catch (err) {
-    return {
-      isError: true,
-      content: [{ type: 'text' as const, text: JSON.stringify({ error: errorMessage(err) }) }],
-    };
+    return success(serialized.html);
+  } catch (error) {
+    return failure(errorMessage(error));
   }
 }

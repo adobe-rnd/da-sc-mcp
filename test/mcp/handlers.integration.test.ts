@@ -301,6 +301,15 @@ describe('sc_validate_html (real sdk)', () => {
     expect(payload.error).toBeTypeOf('string');
   });
 
+  it('fails on a form block without a schema name', async () => {
+    const html = '<body><main><div><div class="da-form"><div><div><h3>title</h3></div><div><p>T</p></div></div></div></div></main></body>';
+
+    const { isError, payload } = await validate(html);
+
+    expect(isError).toBe(true);
+    expect(payload).toEqual({ error: 'The HTML is not a structured content document.' });
+  });
+
   it('fails on HTML without a form block', async () => {
     const { isError, payload } = await validate('<body><main><div><p>Hello</p></div></main></body>');
 

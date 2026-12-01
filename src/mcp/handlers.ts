@@ -64,10 +64,7 @@ export async function handleValidateHtml(args: { schema: string; html: string })
   try {
     const schema = JSON.parse(args.schema);
     const converted = convertHtmlToJson({ html: args.html });
-    if ('error' in converted) {
-      return failure(converted.error);
-    }
-    if (!converted.json.metadata.schemaName) {
+    if ('error' in converted || !converted.json.metadata.schemaName) {
       return failure('The HTML is not a structured content document.');
     }
 

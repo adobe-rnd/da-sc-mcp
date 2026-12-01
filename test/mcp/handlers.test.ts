@@ -178,7 +178,7 @@ describe('sc handlers', () => {
       const { isError, payload } = await validate();
 
       expect(isError).toBe(true);
-      expect(payload).toEqual({ error: 'html must be a non-empty string.' });
+      expect(payload).toEqual({ error: 'The HTML is not a structured content document.' });
     });
 
     it('fails when the HTML has no schema name', async () => {

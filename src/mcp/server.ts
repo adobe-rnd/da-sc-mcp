@@ -16,6 +16,7 @@ import { z } from 'zod';
 import {
   handleCompileSchema,
   handleValidateDocument,
+  handleValidateHtml,
   handleSerializeSchema,
   handleSerializeDocument,
 } from './handlers';
@@ -50,6 +51,19 @@ export function createServer(version: string): McpServer {
       }),
     },
     (args) => handleValidateDocument(args) as Promise<CallToolResult>,
+  );
+
+  server.registerTool(
+    'sc_validate_html',
+    {
+      description:
+        'Validate the stored DA HTML of a structured content document against its schema. As the form editor does, the tool converts each value to its schema type before it validates. Returns { valid, contentIssues, schemaIssues }. contentIssues are the values that do not match the schema, as { pointer, message }. pointer is an RFC 6901 JSON Pointer, for example /data/title. schemaIssues are the parts of the schema that the form does not support, in the sc_compile_schema shape. valid is true if both lists are empty. If the schema is not valid JSON or the HTML is not a structured content document, isError is true and the result is { error }.',
+      inputSchema: z.object({
+        schema: z.string().describe('The JSON Schema of the document, as a JSON string'),
+        html: z.string().describe('The stored DA HTML of the document'),
+      }),
+    },
+    (args) => handleValidateHtml(args) as Promise<CallToolResult>,
   );
 
   server.registerTool(

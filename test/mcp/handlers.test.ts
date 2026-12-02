@@ -13,12 +13,15 @@ import {
   beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import {
-  convertJsonToHtml, createEngine, validateData, validateSchema,
+  convertHtmlToJson, convertJsonToHtml, createEngine, validateData, validateSchema,
 } from '@adobe/da-sc-sdk';
-import type { Engine, Model } from '@adobe/da-sc-sdk';
+import type {
+  Document, EditorState, Engine, Model, SchemaIssue,
+} from '@adobe/da-sc-sdk';
 import {
   handleCompileSchema,
   handleValidateDocument,
+  handleValidateHtml,
   handleSerializeSchema,
   handleSerializeDocument,
 } from '../../src/mcp/handlers';
@@ -27,13 +30,14 @@ vi.mock('@adobe/da-sc-sdk', () => ({
   validateSchema: vi.fn(),
   validateData: vi.fn(),
   convertJsonToHtml: vi.fn(),
+  convertHtmlToJson: vi.fn(),
   createEngine: vi.fn(),
 }));
 
-function mockEngineModel(model: Model) {
+function mockEngineState(state: Partial<EditorState>) {
   vi.mocked(createEngine).mockReturnValue({
     getState: () => ({
-      document: null, model, validation: { errors: {} }, schemaIssues: [],
+      document: null, model: null, validation: { errors: {} }, schemaIssues: [], ...state,
     }),
   } as unknown as Engine);
 }
@@ -58,11 +62,11 @@ describe('sc handlers', () => {
       );
     });
 
-    it('returns error payload when schema JSON cannot be parsed', async () => {
+    it('fails when schema JSON cannot be parsed', async () => {
       const result = await handleCompileSchema({ schema: '{bad' });
 
-      const payload = JSON.parse(result.content[0].text);
-      expect(payload.error).toBeDefined();
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text).error).toBeTypeOf('string');
     });
   });
 
@@ -95,14 +99,105 @@ describe('sc handlers', () => {
       }, null, 2));
     });
 
-    it('returns error payload when data JSON cannot be parsed', async () => {
+    it('fails when data JSON cannot be parsed', async () => {
       const result = await handleValidateDocument({
         schema: '{"type":"object"}',
         data: '{bad',
       });
 
-      const payload = JSON.parse(result.content[0].text);
-      expect(payload.error).toBeDefined();
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text).error).toBeTypeOf('string');
+    });
+  });
+
+  describe('handleValidateHtml', () => {
+    const json = { metadata: { schemaName: 'article' }, data: {} };
+    const model = { root: {}, byPointer: {}, document: json } as unknown as Model;
+    const error = (message: string) => ({
+      keyword: 'type', instancePath: '', params: {}, message,
+    });
+    const validate = async () => {
+      const result = await handleValidateHtml({ schema: '{"type":"object"}', html: '<body></body>' });
+      return { isError: result.isError, payload: JSON.parse(result.content[0].text) };
+    };
+
+    beforeEach(() => {
+      vi.mocked(convertHtmlToJson).mockReturnValue({ json });
+    });
+
+    it('validates the converted HTML with the parsed schema', async () => {
+      mockEngineState({ model });
+
+      await validate();
+
+      expect(convertHtmlToJson).toHaveBeenCalledWith({ html: '<body></body>' });
+      expect(createEngine).toHaveBeenCalledWith({ schema: { type: 'object' }, document: json });
+    });
+
+    it('is valid without content issues and schema issues', async () => {
+      mockEngineState({ model });
+
+      const { isError, payload } = await validate();
+
+      expect(isError).toBeUndefined();
+      expect(payload).toEqual({ valid: true, contentIssues: [], schemaIssues: [] });
+    });
+
+    it('lists each content issue with its pointer and message', async () => {
+      mockEngineState({
+        model,
+        validation: { errors: { '/data/title': error('This field is required.') } },
+      });
+
+      const { payload } = await validate();
+
+      expect(payload.valid).toBe(false);
+      expect(payload.contentIssues).toEqual([
+        { pointer: '/data/title', message: 'This field is required.' },
+      ]);
+    });
+
+    it('returns schema issues and is not valid with them', async () => {
+      const issue: SchemaIssue = {
+        reason: 'unsupported-composition',
+        message: 'Composition "oneOf" is not supported.',
+        schemaPath: '/properties/title',
+        pointer: '/data/title',
+        details: null,
+      };
+      mockEngineState({ model, schemaIssues: [issue] });
+
+      const { payload } = await validate();
+
+      expect(payload).toEqual({ valid: false, contentIssues: [], schemaIssues: [issue] });
+    });
+
+    it('fails when the HTML cannot be converted', async () => {
+      vi.mocked(convertHtmlToJson).mockReturnValue({ error: 'html must be a non-empty string.' });
+
+      const { isError, payload } = await validate();
+
+      expect(isError).toBe(true);
+      expect(payload).toEqual({ error: 'The HTML is not a structured content document.' });
+    });
+
+    it('fails when the HTML has no schema name', async () => {
+      const noSchemaName = { metadata: {}, data: {} } as unknown as Document;
+      vi.mocked(convertHtmlToJson).mockReturnValue({ json: noSchemaName });
+
+      const { isError, payload } = await validate();
+
+      expect(isError).toBe(true);
+      expect(payload.error).toContain('not a structured content document');
+    });
+
+    it('fails when the engine builds no model from the schema', async () => {
+      mockEngineState({ model: null });
+
+      const { isError, payload } = await validate();
+
+      expect(isError).toBe(true);
+      expect(payload).toEqual({ error: 'The schema must be a JSON object.' });
     });
   });
 
@@ -117,11 +212,11 @@ describe('sc handlers', () => {
       expect(result.content[0].text).toBe(SCHEMA_HTML_SHELL.replace('{{JSON}}', pretty));
     });
 
-    it('returns error payload on invalid schema JSON', async () => {
+    it('fails on invalid schema JSON', async () => {
       const result = await handleSerializeSchema({ schema: '{bad' });
 
-      const payload = JSON.parse(result.content[0].text);
-      expect(payload.error).toBeDefined();
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text).error).toBeTypeOf('string');
     });
   });
 
@@ -160,7 +255,7 @@ describe('sc handlers', () => {
       const doc = { metadata: { schemaName: 'my-schema', title: 'Hello' }, data: { name: 'x' } };
       const schema = { type: 'object', properties: { name: { type: 'string' } } };
       const model = { root: {}, byPointer: {}, document: doc } as unknown as Model;
-      mockEngineModel(model);
+      mockEngineState({ model });
       vi.mocked(convertJsonToHtml).mockReturnValue({ html: '<body>ok</body>' });
 
       const result = await handleSerializeDocument({

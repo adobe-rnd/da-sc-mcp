@@ -1,3 +1,10 @@
+## [0.5.1](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.5.0...v0.5.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump @adobe/da-sc-sdk to 0.8.0 ([#13](https://github.com/adobe-rnd/da-sc-mcp/issues/13)) ([8b1286a](https://github.com/adobe-rnd/da-sc-mcp/commit/8b1286a744952890da601ee950e725c7c2172ee9))
+
 # [0.5.0](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.4.0...v0.5.0) (2026-11-23)
 
 

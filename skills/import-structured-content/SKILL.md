@@ -68,7 +68,7 @@ Call `da_get_source` at `/.da/forms/schemas/{schemaName}.html`, then extract the
 
 ### Step 3 — Validate source data against schema
 
-Call `sc_validate_document` with `schema` (JSON string) and `data` (JSON string — pass the raw source data, not yet wrapped in `{metadata, data}`).
+Call `sc_validate_document` with `schema` (JSON string) and `data` (JSON string). For a data schema, pass the raw source data, not yet wrapped in `{metadata, data}`. For a document schema (root properties `metadata` and `data`), pass `{ "metadata": { "schemaName": "<schemaName>" }, "data": <raw source data> }`, so that the tool also validates the metadata.
 
 If validation errors exist:
 

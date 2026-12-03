@@ -27,7 +27,7 @@ export function createServer(version: string): McpServer {
     'sc_compile_schema',
     {
       description:
-        'Compile and validate a JSON Schema against the DA form spec. Returns { valid, schemaIssues } — schemaIssues is an array of objects with reason, message, schemaPath, pointer, details fields (reason = machine code, message = human summary, schemaPath = where to fix it in the schema, pointer = data-instance location, details = reason-specific context). valid is true iff schemaIssues is empty. reason codes: unsupported-composition, unsupported-type, type-as-array, missing-type, external-ref, unresolved-ref, invalid-pattern.',
+        'Compile and validate a JSON Schema against the DA form spec. Returns { valid, schemaIssues } — schemaIssues is an array of objects with reason, severity, message, schemaPath, pointer, details fields (reason = machine code, severity = error or warning, message = human summary, schemaPath = where to fix it in the schema, pointer = data-instance location, details = reason-specific context). valid is true iff no issue has severity error; a schema with only warnings is valid. Error reason codes: unsupported-composition, unsupported-type, type-as-array, missing-type, external-ref, unresolved-ref, unsupported-ref, unsupported-adjacent-keywords, invalid-pattern, invalid-document-schema, misplaced-metadata. Warning reason codes: missing-document-schema (a data schema, not wrapped in a document schema), invalid-key, missing-title, unsupported-semantic-type, deprecated-definitions.',
       inputSchema: z.object({
         schema: z.string().describe('JSON Schema as a JSON string'),
       }),
@@ -39,13 +39,13 @@ export function createServer(version: string): McpServer {
     'sc_validate_document',
     {
       description:
-        'Validate form document data against a schema. Returns { errorsByPointer } where keys are RFC 6901 JSON Pointers (/data/fieldName) and values are human-readable error messages.',
+        'Validate a form document, or its data, against a schema. A document schema has the root properties metadata and data: pass the whole form document, and its metadata is validated too. A data schema describes only the data: pass the .data property. Returns { errorsByPointer } where keys are RFC 6901 JSON Pointers (/data/fieldName, /metadata/fieldName) and values are human-readable error messages.',
       inputSchema: z.object({
         schema: z.string().describe('JSON Schema as a JSON string'),
         data: z
           .string()
           .describe(
-            'The data object to validate, as a JSON string (the .data property of the form document)',
+            'As a JSON string: the whole form document { "metadata": { "schemaName": "..." }, "data": { ... } } for a document schema, or the .data property of the form document for a data schema',
           ),
       }),
     },

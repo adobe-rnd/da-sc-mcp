@@ -45,7 +45,7 @@ If the required inputs are not present, return a `failed` handoff payload with `
 Accept one or both of:
 
 - **Schema:** JSON, JSON string, file path, or DA path (`/.da/forms/schemas/{schemaName}.html`).
-- **Data:** JSON, JSON string, or file path. May be raw data or a full document payload `{metadata, data}` — if wrapped, validate the `data` portion against the schema (the `metadata` shape is a payload concern owned by **serialize-structured-content**, not this skill's responsibility).
+- **Data:** JSON, JSON string, or file path. May be raw data or a full document payload `{metadata, data}`. A document schema (root properties `metadata` and `data`) validates the full payload, including its `metadata`. A data schema validates only the `data` portion (for a data schema, the `metadata` shape is a payload concern owned by **serialize-structured-content**, not this skill's responsibility).
 
 If both are present, validate the schema first, then validate the data against it (a broken schema makes data errors uninterpretable).
 
@@ -55,14 +55,14 @@ If both are present, validate the schema first, then validate the data against i
 
 - Determine which of schema / data / both is being validated.
 - If schema is given as a DA path, load it via `da_get_source` and extract the schema JSON from the HTML payload (read-only).
-- If data is wrapped, unwrap to the `data` portion for validation.
+- Match the data to the schema. For a document schema (root properties `metadata` and `data`), use the full `{metadata, data}` payload; wrap raw data as `{ "metadata": { "schemaName": "<schemaName>" }, "data": <raw data> }`. For a data schema, unwrap a wrapped payload to its `data` portion.
 
 ### Step 2 — Validate schema (if provided)
 
 Call `sc_compile_schema` with the schema JSON.
 
-- `valid: true` and `schemaIssues: []` → schema OK.
-- Otherwise collect entries from `schemaIssues`; each has a `reason` (machine code), a human `message`, and a `schemaPath` (where in the schema to fix it).
+- `valid: true` → schema OK. Issues can remain, but only as warnings (`severity: "warning"`). Report them; they do not make the schema invalid. `missing-document-schema` only means that the schema is a data schema.
+- `valid: false` → collect entries from `schemaIssues`; each has a `reason` (machine code), a `severity` (`error` or `warning`), a human `message`, and a `schemaPath` (where in the schema to fix it).
 
 ### Step 3 — Validate data (if provided and schema present)
 
@@ -72,7 +72,7 @@ Call `sc_validate_document` with `schema` and `data` as JSON strings. Collect er
 
 Return a clear validation report:
 
-- Schema validation status (`ok` or list of issues with pointer + reason).
+- Schema validation status (`ok`, `ok` with warnings, or list of issues with pointer + reason + severity).
 - Data validation status (`ok` or list of issues with pointer + message).
 - A short verdict line: e.g., "Schema OK. Data has 2 errors at `/items/0/price` and `/items/1/sku`."
 
@@ -110,6 +110,8 @@ Every payload starts with a `status` field. Two shapes (this skill does not paus
 ```
 
 Note: a validation report that says "the data has 5 errors" is still `status: "ok"` — the skill completed its job. `status: "failed"` is reserved for cases where the skill could not produce a report at all.
+
+`schemaResult.ok` is the `valid` value from `sc_compile_schema`. When it is `true`, `schemaResult.issues` can still contain warnings.
 
 ## Boundaries
 

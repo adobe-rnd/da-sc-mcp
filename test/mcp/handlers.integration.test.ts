@@ -11,6 +11,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { toDocumentSchema } from '@adobe/da-sc-sdk';
 import {
   handleCompileSchema,
   handleValidateDocument,
@@ -22,12 +23,15 @@ function parseJsonContent(text: string) {
 }
 
 describe('sc handlers integration (real sdk)', () => {
-  it('compiles a simple schema with no issues', async () => {
+  it('compiles a document schema with no issues', async () => {
     const result = await handleCompileSchema({
-      schema: JSON.stringify({
-        type: 'object',
-        properties: { name: { type: 'string' } },
-      }),
+      schema: JSON.stringify(toDocumentSchema({
+        schema: {
+          type: 'object',
+          title: 'Person',
+          properties: { name: { type: 'string', title: 'Name' } },
+        },
+      })),
     });
 
     expect(result.content[0].type).toBe('text');
@@ -35,6 +39,21 @@ describe('sc handlers integration (real sdk)', () => {
     const payload = parseJsonContent(result.content[0].text);
     expect(payload.valid).toBe(true);
     expect(payload.schemaIssues).toEqual([]);
+  });
+
+  it('compiles a data schema as valid with only warnings', async () => {
+    const result = await handleCompileSchema({
+      schema: JSON.stringify({
+        type: 'object',
+        properties: { name: { type: 'string' } },
+      }),
+    });
+
+    const payload = parseJsonContent(result.content[0].text);
+    const issues = payload.schemaIssues as Array<{ reason: string; severity: string }>;
+    expect(payload.valid).toBe(true);
+    expect(issues.every((issue) => issue.severity === 'warning')).toBe(true);
+    expect(issues.map((issue) => issue.reason)).toContain('missing-document-schema');
   });
 
   it('reports schema issues for unsupported composition keywords', async () => {
@@ -87,6 +106,23 @@ describe('sc handlers integration (real sdk)', () => {
     const payload = parseJsonContent(result.content[0].text);
     expect(payload.errorsByPointer).toBeTypeOf('object');
     expect((payload.errorsByPointer as Record<string, string>)['/data/name']).toBeTypeOf('string');
+  });
+
+  it('validates the metadata and the data of a document against a document schema', async () => {
+    const result = await handleValidateDocument({
+      schema: JSON.stringify(toDocumentSchema({
+        schema: {
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          required: ['name'],
+        },
+      })),
+      data: JSON.stringify({ metadata: {}, data: {} }),
+    });
+
+    const payload = parseJsonContent(result.content[0].text);
+    expect(Object.keys(payload.errorsByPointer as Record<string, string>))
+      .toEqual(['/metadata/schemaName', '/data/name']);
   });
 
   it('returns multiple pointer errors for nested invalid data', async () => {

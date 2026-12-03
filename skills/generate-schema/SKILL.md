@@ -83,7 +83,7 @@ Draft schema JSON using the official schema spec only: [da-sc-sdk schema-spec.md
 
 ### Step 3 — Validate
 
-Run `sc_compile_schema`. If clean (`valid: true`, `schemaIssues: []`), continue. Otherwise fix each issue using its `reason`, `message`, and `schemaPath` (where in the schema to fix it), then re-run until clean.
+Run `sc_compile_schema`. Continue when `valid` is `true` and the only remaining issue is the `missing-document-schema` warning, which only means that the schema is a data schema. Otherwise fix each issue using its `reason`, `severity`, `message`, and `schemaPath` (where in the schema to fix it), then re-run. Fix every error (`severity: "error"`). Also fix the warnings: add the missing titles for `missing-title`, and apply the key policy above for `invalid-key`.
 
 ### Step 4 — Serialize schema HTML
 
@@ -174,7 +174,7 @@ Every payload starts with a `status` field. Three possible shapes:
 
 | Issue                                                | Likely Cause                                                    | Fix                                                                                                                     |
 | ---------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `sc_compile_schema` reports issues                   | Invalid schema shape or unsupported keyword                     | Fix by `reason` and re-run until clean                                                                                  |
+| `sc_compile_schema` reports issues                   | Invalid schema shape or unsupported keyword                     | Fix by `reason` and re-run until only `missing-document-schema` remains                                                 |
 | Expected source key is missing (top-level or nested) | Source key was unwrapped, flattened, or renamed during modeling | Rebuild schema preserving original key paths                                                                            |
 | Reserved/disallowed key was auto-renamed             | Source-shape policy violated                                    | Revert, ask user (standalone) or return `needs_user_decision` (delegated), apply mapping consistently                   |
 | Schema save fails (401/403)                          | Missing DA auth/permissions                                     | Re-authenticate DA MCP and retry (standalone), or return `status: failed, error.code: "persistence_failed"` (delegated) |

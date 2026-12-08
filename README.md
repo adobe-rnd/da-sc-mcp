@@ -2,11 +2,11 @@
 
 A remote Model Context Protocol (MCP) server for DA Structured Content, deployed on Cloudflare Workers.
 
-The server exposes schema compilation, validation, and serialization over Streamable HTTP, enabling MCP-aware clients to author and import DA Structured Content programmatically.
+The server exposes schema compilation, validation, serialization, and deserialization over Streamable HTTP, enabling MCP-aware clients to author and import DA Structured Content programmatically.
 
 ## Features
 
-- **MCP tools** for compiling, validating, and serializing DA Structured Content
+- **MCP tools** for compiling, validating, serializing, and deserializing DA Structured Content
 - **Remote deployment** on Cloudflare Workers
 - **Streamable HTTP transport** — the modern MCP transport protocol
 - **Stateless and auth-free** — persistence and authentication are delegated to DA admin tooling
@@ -64,12 +64,13 @@ wrangler.toml
 
 ## Available MCP Tools
 
-| Tool                    | Description                                                                               |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `sc_compile_schema`     | Compile schema against DA form constraints and return `editable` + `issues`               |
-| `sc_validate_document`  | Validate document `data` against schema and return pointer-based errors                   |
-| `sc_serialize_schema`   | Convert schema JSON into DA schema-editor HTML shell                                      |
-| `sc_serialize_document` | Convert `{ metadata, data }` document JSON into DA EDS HTML, optionally with its `schema` |
+| Tool                      | Description                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------- |
+| `sc_compile_schema`       | Compile schema against DA form constraints and return `editable` + `issues`               |
+| `sc_validate_document`    | Validate document `data` against schema and return pointer-based errors                   |
+| `sc_serialize_schema`     | Convert schema JSON into DA schema-editor HTML shell                                      |
+| `sc_serialize_document`   | Convert `{ metadata, data }` document JSON into DA EDS HTML, optionally with its `schema` |
+| `sc_deserialize_document` | Convert DA EDS HTML (full page or `<main>`) into `{ metadata, data }` document JSON       |
 
 ## Included Skills
 

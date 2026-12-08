@@ -11,12 +11,14 @@
  */
 
 import {
-  convertJsonToHtml, createEngine, validateData, validateSchema,
+  convertHtmlToJson, convertJsonToHtml, createEngine, validateData, validateSchema,
 } from '@adobe/da-sc-sdk';
 import type { Document, ValidationError } from '@adobe/da-sc-sdk';
 
 // Matches schema-editor/utils/utils.js HTML_SHELL exactly.
 const SCHEMA_HTML_SHELL = '<body><header></header><main><div><pre><code>{{JSON}}</code></pre></div></main><footer></footer></body>';
+
+const NOT_STRUCTURED_CONTENT = 'The HTML is not a structured content document.';
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -93,6 +95,34 @@ export async function handleSerializeDocument(args: { document: string; schema?:
       throw new Error(serialized.error);
     }
     return { content: [{ type: 'text' as const, text: serialized.html }] };
+  } catch (err) {
+    return {
+      isError: true,
+      content: [{ type: 'text' as const, text: JSON.stringify({ error: errorMessage(err) }) }],
+    };
+  }
+}
+
+export async function handleDeserializeDocument(args: { html: string }) {
+  try {
+    const converted = convertHtmlToJson({ html: args.html });
+    if ('error' in converted) {
+      return {
+        isError: true,
+        content: [{
+          type: 'text' as const,
+          text: JSON.stringify({ error: NOT_STRUCTURED_CONTENT, details: converted.error }),
+        }],
+      };
+    }
+    // The SDK type promises metadata, but HTML without a da-form block gives {}.
+    if (!converted.json?.metadata?.schemaName) {
+      return {
+        isError: true,
+        content: [{ type: 'text' as const, text: JSON.stringify({ error: NOT_STRUCTURED_CONTENT }) }],
+      };
+    }
+    return { content: [{ type: 'text' as const, text: JSON.stringify(converted.json, null, 2) }] };
   } catch (err) {
     return {
       isError: true,

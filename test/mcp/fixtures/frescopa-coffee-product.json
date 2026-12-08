@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "schemaName": "coffee-product",
+    "title": "Morning Muse Light Roast"
+  },
+  "data": {
+    "name": "Morning Muse Light Roast",
+    "slug": "morning-muse-light-roast",
+    "roast": "light",
+    "origin": "Ethiopia, Yirgacheffe",
+    "flavorNotes": [
+      "bright citrus",
+      "floral",
+      "smooth finish",
+      "honeyed"
+    ],
+    "weight": "12 oz",
+    "price": 18.5,
+    "description": "A bright, citrusy light roast from the highlands of Ethiopia's Yirgacheffe region. Bursting with floral aromatics and finishing with a clean, honeyed sweetness — the perfect cup to start your morning.",
+    "image": "https://frescopa.coffee/media/morning-muse.jpg",
+    "inStock": true,
+    "category": "Bagged Coffee"
+  }
+}

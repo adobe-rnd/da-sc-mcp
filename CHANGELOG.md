@@ -1,3 +1,10 @@
+# [0.7.0](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.6.0...v0.7.0) (2026-12-08)
+
+
+### Features
+
+* **deps:** bump @adobe/da-sc-sdk to 0.9.0 ([b9b4d12](https://github.com/adobe-rnd/da-sc-mcp/commit/b9b4d12d9becb0b21dcc11b9e7e668c81ab7c9d4))
+
 # [0.6.0](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.5.1...v0.6.0) (2026-12-08)
 
 

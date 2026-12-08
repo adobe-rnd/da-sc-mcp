@@ -66,8 +66,8 @@ wrangler.toml
 
 | Tool                      | Description                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
-| `sc_compile_schema`       | Compile schema against DA form constraints and return `editable` + `issues`               |
-| `sc_validate_document`    | Validate document `data` against schema and return pointer-based errors                   |
+| `sc_compile_schema`       | Compile schema against DA form constraints and return `valid` + `schemaIssues`            |
+| `sc_validate_document`    | Validate a document, or its `data`, against schema and return pointer-based errors        |
 | `sc_serialize_schema`     | Convert schema JSON into DA schema-editor HTML shell                                      |
 | `sc_serialize_document`   | Convert `{ metadata, data }` document JSON into DA EDS HTML, optionally with its `schema` |
 | `sc_deserialize_document` | Convert DA EDS HTML (full page or `<main>`) into `{ metadata, data }` document JSON       |

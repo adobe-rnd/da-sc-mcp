@@ -13,7 +13,7 @@ import {
   beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import {
-  convertJsonToHtml, createEngine, validateData, validateSchema,
+  convertHtmlToJson, convertJsonToHtml, createEngine, validateData, validateSchema,
 } from '@adobe/da-sc-sdk';
 import type { Engine, Model } from '@adobe/da-sc-sdk';
 import {
@@ -21,12 +21,14 @@ import {
   handleValidateDocument,
   handleSerializeSchema,
   handleSerializeDocument,
+  handleDeserializeDocument,
 } from '../../src/mcp/handlers';
 
 vi.mock('@adobe/da-sc-sdk', () => ({
   validateSchema: vi.fn(),
   validateData: vi.fn(),
   convertJsonToHtml: vi.fn(),
+  convertHtmlToJson: vi.fn(),
   createEngine: vi.fn(),
 }));
 
@@ -183,6 +185,54 @@ describe('sc handlers', () => {
 
       expect(result.isError).toBe(true);
       expect(JSON.parse(result.content[0].text)).toEqual({ error: 'Invalid JSON payload.' });
+    });
+  });
+
+  describe('handleDeserializeDocument', () => {
+    const NOT_SC = { error: 'The HTML is not a structured content document.' };
+
+    it('returns the document JSON from convertHtmlToJson', async () => {
+      const doc = { metadata: { schemaName: 'my-schema', title: 'Hello' }, data: { name: 'x' } };
+      vi.mocked(convertHtmlToJson).mockReturnValue({ json: doc });
+
+      const result = await handleDeserializeDocument({ html: '<main>ok</main>' });
+
+      expect(convertHtmlToJson).toHaveBeenCalledWith({ html: '<main>ok</main>' });
+      expect(result.isError).toBeUndefined();
+      expect(result.content[0].text).toBe(JSON.stringify(doc, null, 2));
+    });
+
+    it('returns an error when the SDK returns an error', async () => {
+      vi.mocked(convertHtmlToJson).mockReturnValue({ error: 'Failed to parse HTML' });
+
+      const result = await handleDeserializeDocument({ html: '<p>x</p>' });
+
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text)).toEqual({ ...NOT_SC, details: 'Failed to parse HTML' });
+    });
+
+    it.each([
+      ['metadata.schemaName is missing', { json: { metadata: {}, data: {} } }],
+      ['metadata is missing', { json: { data: {} } }],
+      ['json is missing', {}],
+    ])('returns an error when %s', async (_label, converted) => {
+      vi.mocked(convertHtmlToJson).mockReturnValue(converted as never);
+
+      const result = await handleDeserializeDocument({ html: '<main></main>' });
+
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text)).toEqual(NOT_SC);
+    });
+
+    it('returns an error when the SDK throws', async () => {
+      vi.mocked(convertHtmlToJson).mockImplementation(() => {
+        throw new Error('boom');
+      });
+
+      const result = await handleDeserializeDocument({ html: '<main></main>' });
+
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text)).toEqual({ error: 'boom' });
     });
   });
 });

@@ -150,6 +150,7 @@ Every payload starts with a `status` field. Two shapes (this skill does not need
 
 - This skill does not write to DA. Users who want HTML + save go to **import-structured-content**.
 - This skill does not produce editor URLs. There's no URL until the document is persisted.
+- This skill does not read HTML back into JSON. For the opposite operation, call `sc_deserialize_document` with the DA EDS HTML (full page or `<main>`). It returns the `{ metadata, data }` document.
 
 ## Troubleshooting
 

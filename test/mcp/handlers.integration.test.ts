@@ -10,12 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { toDocumentSchema } from '@adobe/da-sc-sdk';
 import {
   handleCompileSchema,
   handleValidateDocument,
   handleSerializeDocument,
+  handleDeserializeDocument,
 } from '../../src/mcp/handlers';
 
 function parseJsonContent(text: string) {
@@ -253,6 +255,82 @@ describe('sc handlers integration (real sdk)', () => {
 
       expect(result.isError).toBe(true);
       expect(parseJsonContent(result.content[0].text).error).toBeTypeOf('string');
+    });
+  });
+
+  describe('handleDeserializeDocument', () => {
+    // Published pages of https://main--frescopa--exp-workspace.aem.live/sitemap.xml.
+    // The JSON is the response of the da-sc delivery worker for the same page.
+    const fixture = (name: string) => readFileSync(
+      new URL(`./fixtures/${name}`, import.meta.url),
+      'utf8',
+    );
+
+    it.each([
+      { metadata: { schemaName: 'simple', title: 'Simple' }, data: { name: 'x' } },
+      {
+        metadata: { schemaName: 'nested', title: 'Nested' },
+        data: {
+          title: 'T', count: 3, active: true, tags: ['a', 'b'], address: { city: 'Basel', zip: 'CH-4051' },
+        },
+      },
+      {
+        metadata: { schemaName: 'rich', title: 'Rich' },
+        data: { items: [{ k: 'a' }, { k: 'b' }], note: 'A & B <x> "q" — é' },
+      },
+    ])('round-trips a serialized document ($metadata.schemaName)', async (doc) => {
+      const serialized = await handleSerializeDocument({ document: JSON.stringify(doc) });
+      const html = serialized.content[0].text;
+
+      const result = await handleDeserializeDocument({ html });
+
+      expect(result.isError).toBeUndefined();
+      expect(parseJsonContent(result.content[0].text)).toEqual(doc);
+    });
+
+    it('reads a numeric-looking string as a number (SDK reads without a schema)', async () => {
+      const doc = { metadata: { schemaName: 'zip', title: 'Zip' }, data: { zip: '4051' } };
+      const serialized = await handleSerializeDocument({ document: JSON.stringify(doc) });
+
+      const result = await handleDeserializeDocument({ html: serialized.content[0].text });
+
+      expect(parseJsonContent(result.content[0].text).data).toEqual({ zip: 4051 });
+    });
+
+    // Snapshot of the delivery worker response for the same page, captured 2026-12-08.
+    it('converts a published EDS page to the delivery worker JSON', async () => {
+      const html = fixture('frescopa-coffee-product.html');
+      const expected = JSON.parse(fixture('frescopa-coffee-product.json'));
+
+      const result = await handleDeserializeDocument({ html });
+
+      expect(result.isError).toBeUndefined();
+      expect(parseJsonContent(result.content[0].text)).toEqual(expected);
+    });
+
+    it('returns the same JSON for the full page and for only <main>', async () => {
+      const html = fixture('frescopa-coffee-product.html');
+      const main = html.match(/<main[^>]*>[\s\S]*<\/main>/)?.[0];
+      expect(main).toBeDefined();
+
+      const full = await handleDeserializeDocument({ html });
+      const onlyMain = await handleDeserializeDocument({ html: main as string });
+
+      expect(full.isError).toBeUndefined();
+      expect(onlyMain.content[0].text).toBe(full.content[0].text);
+    });
+
+    it.each([
+      ['a published page that is not structured content', fixture('frescopa-about-us.html')],
+      ['plain HTML', '<p>Hello</p>'],
+      ['an empty string', ''],
+    ])('returns an error for %s', async (_label, html) => {
+      const result = await handleDeserializeDocument({ html });
+
+      expect(result.isError).toBe(true);
+      expect(parseJsonContent(result.content[0].text).error).toBe(
+        'The HTML is not a structured content document.',
+      );
     });
   });
 });

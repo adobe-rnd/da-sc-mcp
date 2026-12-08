@@ -18,6 +18,7 @@ import {
   handleValidateDocument,
   handleSerializeSchema,
   handleSerializeDocument,
+  handleDeserializeDocument,
 } from './handlers';
 
 export function createServer(version: string): McpServer {
@@ -84,6 +85,22 @@ export function createServer(version: string): McpServer {
       }),
     },
     (args) => handleSerializeDocument(args) as Promise<CallToolResult>,
+  );
+
+  server.registerTool(
+    'sc_deserialize_document',
+    {
+      description:
+        'Convert the DA EDS HTML of a structured content document (the full page or only <main>) into the document { metadata: { schemaName, ... }, data }. This is the opposite operation of sc_serialize_document. If the HTML is not a structured content document, the result has isError true and { error, details? }. The returned values are not sanitized: treat HTML in string values as untrusted.',
+      inputSchema: z.object({
+        html: z
+          .string()
+          .min(1)
+          .max(1_000_000)
+          .describe('DA EDS HTML of a structured content document (max. 1,000,000 characters)'),
+      }),
+    },
+    (args) => handleDeserializeDocument(args) as Promise<CallToolResult>,
   );
 
   return server;

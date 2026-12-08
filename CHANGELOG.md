@@ -1,3 +1,10 @@
+# [0.6.0](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.5.1...v0.6.0) (2026-12-08)
+
+
+### Features
+
+* **mcp:** add sc_deserialize_document tool ([892c8d1](https://github.com/adobe-rnd/da-sc-mcp/commit/892c8d1ac72ac7edbb89b768c03bb3bddbb1ed53)), closes [#15](https://github.com/adobe-rnd/da-sc-mcp/issues/15)
+
 ## [0.5.1](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.5.0...v0.5.1) (2026-12-02)
 
 

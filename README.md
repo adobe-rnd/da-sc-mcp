@@ -85,7 +85,7 @@ wrangler.toml
 
 ## Prerequisites
 
-- Node.js 22.19 or later in the 22.x series, or 24.10 or later, with npm
+- Node.js 22 or later, with npm
 - A Cloudflare account and the Wrangler CLI (for deployment)
 - Claude Code — required only for MCP and skills usage
 

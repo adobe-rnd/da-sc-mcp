@@ -308,6 +308,18 @@ describe('sc handlers integration (real sdk)', () => {
       expect(parseJsonContent(result.content[0].text)).toEqual(expected);
     });
 
+    it('deserializes HTML with consecutive unpaired low surrogates', async () => {
+      const category = '\uDC00\uDC00';
+      const html = fixture('frescopa-coffee-product.html').replace('Bagged Coffee', category);
+      const expected = JSON.parse(fixture('frescopa-coffee-product.json'));
+      expected.data.category = category;
+
+      const result = await handleDeserializeDocument({ html });
+
+      expect(result.isError).toBeUndefined();
+      expect(parseJsonContent(result.content[0].text)).toEqual(expected);
+    });
+
     it('returns the same JSON for the full page and for only <main>', async () => {
       const html = fixture('frescopa-coffee-product.html');
       const main = html.match(/<main[^>]*>[\s\S]*<\/main>/)?.[0];

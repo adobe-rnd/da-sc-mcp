@@ -1,3 +1,10 @@
+## [0.7.1](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.7.0...v0.7.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** address security findings ([#17](https://github.com/adobe-rnd/da-sc-mcp/issues/17)) ([95e73e6](https://github.com/adobe-rnd/da-sc-mcp/commit/95e73e6b68d7017b8d6d33a37690652dff14a78e))
+
 # [0.7.0](https://github.com/adobe-rnd/da-sc-mcp/compare/v0.6.0...v0.7.0) (2026-12-08)
 
 
